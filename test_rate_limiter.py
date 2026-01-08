@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
 from redis.asyncio import RedisError
 from fakeredis.aioredis import FakeRedis
 from unittest.mock import MagicMock, patch
@@ -109,10 +110,9 @@ def test_user_isolation(client):
 
     Let's use `unittest.mock` to patch the IP address resolution.
     """
-    url = "/heavy-task"
 
     # Simulate User A (IP: 1.1.1.1)
-    with patch("fastapi.Request.client", create=True) as mock_client:
+    with patch("fastapi.Request.client", create=True):
         # We have to patch where the request object is used.
         # Actually, patching Request inside the dependency is hard.
         # It is easier to rely on the fact that TestClient sends requests
@@ -157,7 +157,7 @@ async def test_fail_closed_configuration(client):
     Expectation: API returns 503 Service Unavailable.
     """
     # 1. Modify the endpoint to use a Fail-Closed limiter
-    from main import limit, RateLimiter
+    from main import RateLimiter
 
     # We essentially need to replace the dependency on the endpoint.
     # FastAPI allows overriding the dependency logic itself.
@@ -188,7 +188,7 @@ async def test_fail_closed_configuration(client):
     request = MagicMock()
     request.client.host = "1.2.3.4"
 
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(HTTPException) as excinfo:
         await limiter(request, borked_redis)
 
     # Verify it raised the HTTP Exception
